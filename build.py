@@ -325,8 +325,83 @@ def build_event(slug, today):
     write(d, fix_links(localise(head + main + foot, d), d))
 
 
+def _cats(p, k):
+    return {c.get('slug') for c in (p.get(k) or []) if isinstance(c, dict)}
+
+
+def _excerpt(p, n=180):
+    t = ' '.join((p.get('excerpt') or '').split())
+    if len(t) > n:
+        t = t[:n].rsplit(' ', 1)[0].rstrip(' ,;:.') + '\u2026'
+    return t
+
+
+def _sorted(slug, key):
+    L = [p for p in POSTS.values() if slug in _cats(p, key)]
+    return sorted(L, key=lambda p: p.get('publishedAt') or '', reverse=True)
+
+
+def gen_listing(d, h):
+    """Rebuild the journal and recordings lists from the API so new posts appear."""
+    parts = d.split('/')
+    if len(parts) == 2 and parts[0] == 'journals':
+        L = _sorted(parts[1], 'journalCategories')
+        if not L:
+            return h
+        items = ''.join('<li><a href="../../post/%s/"><span class="jl-d">%s</span><span class="jl-b"><span class="jl-t">%s</span><span class="jl-ex">%s</span></span></a></li>' % (
+            p['slug'], '' if p.get('hideDate') or not p.get('publishedAt') else dfmt(p['publishedAt']), E(p['title']), E(_excerpt(p))) for p in L)
+        return re.sub(r'<ol class="jlist">.*?</ol>', lambda m: '<ol class="jlist">%s</ol>' % items, h, count=1, flags=re.S)
+    if d == 'works/recordings':
+        L = _sorted('recordings', 'workCategories')
+        items = []
+        for p in L:
+            imgs = [i for i in (p.get('prefixImages') or []) if isinstance(i, dict)]
+            if not imgs and isinstance(p.get('coverAlbumImage'), dict):
+                imgs = [p['coverAlbumImage']]
+            if not imgs and isinstance(p.get('coverImage'), dict):
+                imgs = [p['coverImage']]
+            im = img_html(imgs[0], 'works/recordings', '') if imgs else ''
+            yr = (p.get('prefixReleaseDate') or p.get('publishedAt') or '')[:4]
+            items.append('<li class="rec"><a href="../../post/%s/"><span class="rec-img">%s</span><span class="rec-t">%s</span><span class="meta">%s</span></a></li>' % (p['slug'], im, E(p['title']), yr))
+        h = re.sub(r'<ul class="recs recs-all">.*?</ul>', lambda m: '<ul class="recs recs-all">%s</ul>' % ''.join(items), h, count=1, flags=re.S)
+        return re.sub(r'<p class=page-sub>\d+ recordings</p>', '<p class=page-sub>%d recordings</p>' % len(L), h)
+    return h
+
+
+def gen_works_missing(d, h):
+    """Add posts that are in the API for this works category but missing from the static list."""
+    parts = d.split('/')
+    if len(parts) != 2 or parts[0] != 'works' or '<ol class="wlist">' not in h:
+        return h
+    have = set(re.findall(r'<a href="\.\./\.\./post/([^/]+)/"><span class="wl-t">', h))
+    for p in _sorted(parts[1], 'workCategories'):
+        if p['slug'] in have or not p.get('publishedAt'):
+            continue
+        y = int(p['publishedAt'][:4])
+        li = '<li><a href="../../post/%s/"><span class="wl-t">%s</span><span class=wl-ex>%s</span></a></li>' % (p['slug'], E(p['title']), E(_excerpt(p, 130)))
+        m = re.search(r'<li class="wl-year"[^>]*><span class="wl-y">%d</span><ul>' % y, h)
+        if m:
+            h = h[:m.end()] + li + h[m.end():]
+        else:
+            grp = '<li class="wl-year"><span class="wl-y">%d</span><ul>%s</ul></li>' % (y, li)
+            pos = None
+            for g in re.finditer(r'<li class="wl-year"[^>]*><span class="wl-y">(\d+)</span>', h):
+                if int(g.group(1)) < y:
+                    pos = g.start(); break
+            if pos is None:
+                pos = h.index('</ol>', h.index('<ol class="wlist">'))
+            h = h[:pos] + grp + h[pos:]
+        flat = '<li data-y="%d" data-t="%s"><a href="../../post/%s/"><span class="wl-t">%s</span><span class="wl-yl">%d</span></a></li>' % (y, E(p['title'].lower(), quote=True), p['slug'], E(p['title']), y)
+        if '<ol class="wflat" hidden>' in h:
+            h = h.replace('<ol class="wflat" hidden>', '<ol class="wflat" hidden>' + flat, 1)
+        have.add(p['slug'])
+    return h
+
+
 def build_ref(d, src):
     h = open(os.path.join(TPL, src)).read()
+    h = gen_listing(d, h)
+    h = gen_works_missing(d, h)
     write(d, fix_links(localise(h, d), d))
 
 
