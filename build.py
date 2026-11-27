@@ -206,6 +206,8 @@ def blocks(nodes, d):
                 out.append('<figure class="inline-video"><video controls preload="none" src="%s"></video></figure>' % rel(d, urllib.parse.quote(media_path(use_media(fn)))))
             elif fn:
                 out.append('<figure class="inline-img">%s</figure>' % img_html(v, d))
+        elif t == 'block' and (n.get('fields') or {}).get('blockType') == 'embed':
+            out.append('<div class="htmlembed">%s</div>' % (n.get('fields') or {}).get('code', ''))
         elif t == 'block':
             items = (n.get('fields') or {}).get('items') or []
             figs = ''.join('<figure>%s</figure>' % img_html(i, d) for i in items if isinstance(i, dict))
@@ -398,10 +400,34 @@ def gen_works_missing(d, h):
     return h
 
 
+PAGES = {}
+try:
+    PAGES = {p['slug']: p for p in api_all('page') if p.get('_status', 'published') == 'published'}
+except Exception as ex:
+    print('pages API unavailable, using static pages', ex)
+
+
+def gen_page(d, h):
+    """Catalogue and Privacy Policy come from the CMS page content."""
+    slug = {'catalogue': 'catalogue', 'privacy-policy': 'privacy-policy'}.get(d)
+    p = PAGES.get(slug) if slug else None
+    if not p or not p.get('blocks'):
+        return h
+    body = ''.join(blocks(b['data']['root'].get('children'), d) for b in p['blocks'] if b.get('blockType') == 'richText' and b.get('data'))
+    if not body:
+        return h
+    if d == 'catalogue':
+        a = h.index('<div class="prose prose-wide wrap">')
+        return h[:a] + '<div class="prose prose-wide wrap">' + body + '</div>' + h[h.index('</main>'):]
+    a = h.index('<section class="band"><div class="prose wrap-text">')
+    return h[:a] + '<section class="band"><div class="prose wrap-text">' + body + '</div></section>' + h[h.index('</main>'):]
+
+
 def build_ref(d, src):
     h = open(os.path.join(TPL, src)).read()
     h = gen_listing(d, h)
     h = gen_works_missing(d, h)
+    h = gen_page(d, h)
     write(d, fix_links(localise(h, d), d))
 
 
@@ -410,7 +436,7 @@ def build_placeholder():
     head = re.sub(r'<title>.*?</title>', '<title>Not built yet | Gavin Bryars</title>', head)
     head = re.sub(r'<meta name="description"[^>]*>', '', head)
     head = re.sub(r'<meta property="og:[^>]*>', '', head)
-    main = '<main id="main"><article class="post"><header class="post-head wrap-text"><p class="kicker">Staging preview</p><h1 class="post-title">Not built yet</h1></header><div class="prose wrap-text"><p>This page is part of the live site but is not in this staging preview.</p><p><a href="../">Back to the home page</a></p></div></article>\n'
+    main = '<main id="main"><article class="post"><header class="post-head wrap-text"><p class="kicker">Staging preview</p><h1 class="post-title">Not built yet</h1></header><div class="prose wrap-text"><p>This page is part of the live site but is not in this staging preview.</p><p><a href="../../">Back to the home page</a></p></div></article>\n'
     write(PH, fix_links(head + main + foot, PH))
 
 
