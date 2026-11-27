@@ -423,11 +423,38 @@ def gen_page(d, h):
     return h[:a] + '<section class="band"><div class="prose wrap-text">' + body + '</div></section>' + h[h.index('</main>'):]
 
 
+def gen_home(d, h):
+    """Latest journal entries and recent recordings on the home page come from the API."""
+    if d != '':
+        return h
+    J = _sorted('entries', 'journalCategories')[:3]
+    if J:
+        cards = ''.join('<article class="jcard"><p class="meta">%s</p><h3 class="jc-title"><a href="./post/%s/">%s</a></h3><p class="jc-ex">%s</p></article>' % (
+            '' if p.get('hideDate') else dfmt(p['publishedAt']), p['slug'], E(p['title']), E(_excerpt(p, 220))) for p in J)
+        h = re.sub(r'<div class="jgrid">.*?</div></section>', lambda m: '<div class="jgrid">%s</div></section>' % cards, h, count=1, flags=re.S)
+    R = _sorted('recordings', 'workCategories')[:4]
+    if R:
+        items = []
+        for p in R:
+            imgs = [i for i in (p.get('prefixImages') or []) if isinstance(i, dict)]
+            if not imgs and isinstance(p.get('coverAlbumImage'), dict):
+                imgs = [p['coverAlbumImage']]
+            if not imgs and isinstance(p.get('coverImage'), dict):
+                imgs = [p['coverImage']]
+            im = img_html(imgs[0], '', '') if imgs else ''
+            dt = p.get('prefixReleaseDate') or p.get('publishedAt') or ''
+            lab = 'Released %s %s' % (MONTHS[int(dt[5:7]) - 1], dt[:4]) if dt else ''
+            items.append('<li class="rec"><a href="./post/%s/"><span class="rec-img">%s</span><span class="rec-t">%s</span><span class="meta">%s</span></a></li>' % (p['slug'], im, E(p['title']), lab))
+        h = re.sub(r'<ul class="recs">.*?</ul>', lambda m: '<ul class="recs">%s</ul>' % ''.join(items), h, count=1, flags=re.S)
+    return h
+
+
 def build_ref(d, src):
     h = open(os.path.join(TPL, src)).read()
     h = gen_listing(d, h)
     h = gen_works_missing(d, h)
     h = gen_page(d, h)
+    h = gen_home(d, h)
     write(d, fix_links(localise(h, d), d))
 
 
