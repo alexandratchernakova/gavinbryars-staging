@@ -227,7 +227,7 @@ def blocks(nodes, d):
             out.append('<div class="cols"><div>%s</div><div>%s</div></div>' % (c1, c2))
         elif t == 'block':
             items = (n.get('fields') or {}).get('items') or []
-            figs = ''.join('<figure>%s</figure>' % img_html(i, d) for i in items if isinstance(i, dict))
+            figs = ''.join('<figure>%s%s</figure>' % (img_html(i, d), ('<figcaption class="meta">%s</figcaption>' % E(i.get('caption'))) if isinstance(i, dict) and i.get('caption') else '') for i in items if isinstance(i, dict))
             if figs: out.append('<div class="gallery">%s</div>' % figs)
         else:
             out.append(blocks(n.get('children'), d))
