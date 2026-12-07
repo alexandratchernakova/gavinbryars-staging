@@ -13,8 +13,26 @@
 </div></header>
 <main id="main"><header class="page-head wrap"><p class="kicker">About</p><h1 class="page-title">Contacts</h1></header><figure class="page-photo wrap-wide"><img src="https://gavinbryars.com/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fimage-240.png&amp;w=1080&amp;q=75" srcset="https://gavinbryars.com/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fimage-240.png&amp;w=640&amp;q=75 640w, https://gavinbryars.com/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fimage-240.png&amp;w=750&amp;q=75 750w, https://gavinbryars.com/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fimage-240.png&amp;w=828&amp;q=75 828w, https://gavinbryars.com/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fimage-240.png&amp;w=1080&amp;q=75 1080w, https://gavinbryars.com/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fimage-240.png&amp;w=1200&amp;q=75 1200w, https://gavinbryars.com/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fimage-240.png&amp;w=1920&amp;q=75 1920w, https://gavinbryars.com/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fimage-240.png&amp;w=2048&amp;q=75 2048w, https://gavinbryars.com/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fimage-240.png&amp;w=3840&amp;q=75 3264w" sizes="(min-width: 1200px) 1100px, 100vw" alt="Outside my studio" width="3264" height="2448" loading="eager" fetchpriority="high" decoding="async" class="" style="max-width:min(100%,3264px)"></figure><section class="wrap-text band"><div class="prose"><p>Messages reach the right person through the contact form. Choose a department:</p></div>
 <ul class="plist static"><li><span class="pl-t">Info</span><span class="pl-d">General Enquiries</span></li><li><span class="pl-t">Administration</span><span class="pl-d">Booking the Gavin Bryars Ensemble</span></li><li><span class="pl-t">Recordings</span><span class="pl-d">For information on GB Records</span></li><li><span class="pl-t">Schott Music</span><span class="pl-d">For licensing, scores and commissions</span></li></ul>
-<p class="contact-cta"><a class="btn btn-solid" href="https://gavinbryars.com/about/contacts" target="_blank" rel="noopener">Open the contact form<span class="arr" aria-hidden="true">↗</span></a></p>
-<p class="meta">In this preview the form opens on the current gavinbryars.com, so nothing is sent from here.</p></section></main>
+<form class="cform" action="/api/contact" method="post">
+<label class="cf-l" for="cf-dept">Department</label>
+<select id="cf-dept" name="department" required>
+<option value="" disabled selected>Choose the option...</option>
+<option value="info">Info: General Enquiries</option>
+<option value="administration">Administration: Booking the Gavin Bryars Ensemble</option>
+<option value="recordings">Recordings: For information on GB Records</option>
+<option value="ianmylett">Schott Music: For licensing, scores and commissions</option>
+</select>
+<div class="cf-2">
+<div><label class="cf-l" for="cf-name">Name</label><input id="cf-name" name="name" type="text" required></div>
+<div><label class="cf-l" for="cf-email">Email</label><input id="cf-email" name="email" type="email" required></div>
+</div>
+<label class="cf-l" for="cf-msg">Your message...</label>
+<textarea id="cf-msg" name="message" rows="7" required></textarea>
+<input type="text" name="website" class="cf-hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+<button class="btn btn-solid" type="submit">Send</button>
+</form>
+<p class="meta">New on this site: the form sends straight to the gavinbryars.com inbox, without the old server. It is being tested on this preview address first.</p>
+</section></main>
 <footer class="site-footer"><div class="wrap">
 <div class="fgrid"><div class="fcol fbrand"><a class="wordmark" href="../../">Gavin Bryars</a><p class="ftag">Composer · Double bassist</p>
 </div><div class="fcol"><h2>Works</h2><ul><li><a href="../../works/compositions/">Compositions</a></li><li><a href="../../works/recordings/">Recordings</a></li><li><a href="../../works/theatre-dance/">Theatre &amp; Dance</a></li><li><a href="../../works/film/">Film</a></li><li><a href="../../works/opera/">Opera</a></li><li><a href="../../works/visual-artists-installations/">Visual Artists / Installations</a></li><li><a href="../../works/writing-literature/">Writing / Literature</a></li><li><a href="../../works/in-progress/">In Progress</a></li><li><a href="../../works/schott-music/">Schott Music</a></li><li><a href="../../catalogue/">Catalogue</a></li></ul></div><div class="fcol"><h2>Writings</h2><ul><li><a href="../../journals/entries/">Journal Entries</a></li><li><a href="../../journals/audio/">Audio Journals</a></li><li><a href="../../journals/photo/">Photo Journals</a></li><li><a href="../../journals/video/">Video Journals</a></li><li><a href="../../journals/misc/">Misc. Writing</a></li><li><a href="../../journals/news/">News</a></li></ul></div><div class="fcol"><h2>About</h2><ul><li><a href="../../about/gavin-bryars/">Gavin Bryars</a></li><li><a href="../../about/gb-ensemble/">GB Ensemble</a></li><li><a href="../../about/collaborators/">Collaborators</a></li><li><a href="../../about/books-press/">Books, press &amp; interviews</a></li><li><a href="../../about/contacts/">Contacts</a></li></ul></div></div>
