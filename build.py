@@ -434,7 +434,9 @@ def _ev_row(e, today, prefix='../events/'):
         pd += '<span class="pd-t">%s</span>' % tfmt_i(e['time'])
     venue, city = _venue_city(e.get('location') or '')
     pv = '<span class="pv"><span class="pv-v">%s</span>%s</span>' % (E(venue), ('<span class="pv-c">%s</span>' % E(city)) if city else '')
-    return '<li class="prog-row" data-last="%s"><a class="prog-link" href="%s%s/"> <span class="pd">%s</span> <span class="pw">%s</span> %s</a></li>' % (last, prefix, e['slug'], pd, E(e['title']), pv)
+    ex = ' '.join((e.get('excerpt') or '').split())
+    pw = E(e['title']) + ('<span class="pe">%s</span>' % E(ex) if ex else '')
+    return '<li class="prog-row" data-last="%s"><a class="prog-link" href="%s%s/"> <span class="pd">%s</span> <span class="pw">%s</span> %s</a></li>' % (last, prefix, e['slug'], pd, pw, pv)
 
 
 def gen_events(d, h):
