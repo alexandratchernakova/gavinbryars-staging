@@ -500,3 +500,13 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{o
 .book-ph .book-t{color:var(--muted)}
 
 .gallery figcaption{font-size:.84rem;line-height:1.35;color:var(--muted);text-align:center;padding-top:6px}
+
+/* contact form */
+.cform{margin:1.8rem 0 .8rem;display:grid;gap:.9rem;max-width:34rem}
+.cform .cf-l{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin-bottom:.3rem;display:block}
+.cform input,.cform select,.cform textarea{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:2px;padding:.55rem .7rem;width:100%;box-sizing:border-box}
+.cform input:focus,.cform select:focus,.cform textarea:focus{outline:2px solid currentColor;outline-offset:1px}
+.cform .cf-2{display:grid;grid-template-columns:1fr 1fr;gap:.9rem}
+.cform .cf-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;padding:0;border:0}
+.cform button{justify-self:start;cursor:pointer}
+@media(max-width:640px){.cform .cf-2{grid-template-columns:1fr}}
