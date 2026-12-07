@@ -220,6 +220,11 @@ def blocks(nodes, d):
                 out.append('<figure class="inline-img">%s</figure>' % img_html(v, d))
         elif t == 'block' and (n.get('fields') or {}).get('blockType') == 'embed':
             out.append('<div class="htmlembed">%s</div>' % (n.get('fields') or {}).get('code', ''))
+        elif t == 'block' and (n.get('fields') or {}).get('blockType') == 'columns':
+            f = n.get('fields') or {}
+            c1 = blocks(((f.get('columnOne') or {}).get('root') or {}).get('children'), d)
+            c2 = blocks(((f.get('columnTwo') or {}).get('root') or {}).get('children'), d)
+            out.append('<div class="cols"><div>%s</div><div>%s</div></div>' % (c1, c2))
         elif t == 'block':
             items = (n.get('fields') or {}).get('items') or []
             figs = ''.join('<figure>%s</figure>' % img_html(i, d) for i in items if isinstance(i, dict))
