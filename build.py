@@ -298,13 +298,16 @@ def build_post(slug):
     imgs = [i for i in (p.get('prefixImages') or []) if isinstance(i, dict)]
     if not imgs and isinstance(p.get('coverAlbumImage'), dict):
         imgs = [p['coverAlbumImage']]
-    if p.get('showPrefix') and imgs:
+    if p.get('showPrefix') and (imgs or (p.get('prefixDescription') or '').strip() or p.get('prefixReleaseDate')):
         m = ''
         if p.get('prefixReleaseDate'):
             m += '<p class="meta">Released %s</p>' % dfmt(p['prefixReleaseDate'])
+        if (p.get('prefixDescription') or '').strip():
+            m += '<p class="meta album-desc">%s</p>' % '<br>'.join(E(l.strip()) for l in p['prefixDescription'].split('\n') if l.strip())
         links = ''.join('<a class="btn" href="%s" target="_blank" rel="noopener">%s<span class="arr" aria-hidden="true">\u2197</span></a>' % (E(l['url'], quote=True), E(l.get('label') or 'Link')) for l in (p.get('prefixPurchaseLinks') or []) if l.get('url'))
         if links: m += '<p class=album-links>%s</p>' % links
-        album = '<section class="album wrap-wide"><div class=album-img>%s</div><div class="album-meta">%s</div></section>' % (img_html(imgs[0], d, title + ' album cover', True), m)
+        imgpart = '<div class=album-img>%s</div>' % img_html(imgs[0], d, title + ' album cover', True) if imgs else ''
+        album = '<section class="album wrap-wide">%s<div class="album-meta">%s</div></section>' % (imgpart, m)
     elif isinstance(p.get('coverImage'), dict) and p['coverImage'].get('filename'):
         album = '<figure class="post-cover wrap-wide">%s</figure>' % img_html(p['coverImage'], d, '', True)
     body = blocks(p['content']['root'].get('children'), d) if p.get('content') else ''
