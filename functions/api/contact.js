@@ -9,14 +9,14 @@ const DEPTS = {
   recordings: 'Recordings',
   ianmylett: 'Schott Music',
 };
-// Where each department's message goes. Provisional until Alexandra confirms the
-// mapping; departments without a confirmed address land in info@ with the
-// department named in the subject, so nothing is ever lost.
+// Where each department's message goes. Confirmed by Alexandra on 7 Dec 2026.
+// Anything unrecognised still lands in info@ with the department named in the
+// subject, so nothing is ever lost.
 const TO = {
   info: 'info@gavinbryars.com',
-  administration: 'info@gavinbryars.com',
+  administration: 'gbproductions@gavinbryars.com',
   recordings: 'gbrecords@gavinbryars.com',
-  ianmylett: 'info@gavinbryars.com',
+  ianmylett: 'ian.mylett@schott-music.com',
 };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
