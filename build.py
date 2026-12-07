@@ -16,6 +16,8 @@ API = 'https://gavinbryars.com/api'
 E = html.escape
 UA = {'User-Agent': 'Mozilla/5.0 (staging build)'}
 BUDGET = int(os.environ.get('MEDIA_BUDGET_MB', '900')) * 1000000
+SKIP_MEDIA = os.environ.get('SKIP_MEDIA') == '1'
+MEDIA_BASE = os.environ.get('MEDIA_BASE') or ('https://gavinbryars.com/api/media/file' if SKIP_MEDIA else '')
 
 
 def api_all(coll):
@@ -57,7 +59,14 @@ def depth(d):
 
 
 def rel(d, target):
+    if target.startswith('http'):
+        return target
     return ('../' * depth(d)) + target
+
+
+def murl(p):
+    """Quote a local media path for use in a URL; pass absolute URLs through."""
+    return p if p.startswith('http') else urllib.parse.quote(p)
 
 
 IMG_MAX = int(os.environ.get('IMG_MAX_MB', '5')) * 1000000   # larger images get a preview copy in media-preview/
@@ -67,7 +76,10 @@ PREVIEW = {}  # filename -> preview path
 
 
 def media_path(name):
-    """Path under the site root for a media file, or None when it is left out of staging."""
+    """Path under the site root for a media file, or None when it is left out of staging.
+    With MEDIA_BASE (SKIP_MEDIA builds) every file is served from the live server at original quality."""
+    if MEDIA_BASE:
+        return MEDIA_BASE + '/' + name
     low = name.lower()
     sz = MEDIA_SIZE.get(name, 0)
     if low.endswith(IMG_EXT):
@@ -90,7 +102,7 @@ def use_media(name):
 def localise(h, d):
     h = re.sub(r'\s+srcset="[^"]*"', '', h)
     h = re.sub(r'\s+sizes="[^"]*"', '', h)
-    h = IMG_RE.sub(lambda m: rel(d, urllib.parse.quote(media_path(use_media(m.group(1))))), h)
+    h = IMG_RE.sub(lambda m: rel(d, murl(media_path(use_media(m.group(1))))), h)
     h = h.replace('/assets/leeds-bells-cover-600.jpg', rel(d, media_path(use_media('BCGBCD032_cover.jpg'))))
     h = re.sub(r'<meta property="og:(image|url)"[^>]*>', '', h)
     h = re.sub(r'<link rel="canonical"[^>]*>', '', h)
@@ -171,7 +183,7 @@ def img_html(media, d, alt_default='', eager=False):
     alt = media.get('alt') or alt_default
     w, h = media.get('width'), media.get('height')
     dim = (' width="%s" height="%s"' % (w, h)) if w and h else ''
-    return '<img src="%s" alt="%s"%s loading="%s" decoding="async">' % (rel(d, urllib.parse.quote(path)), E(alt, quote=True), dim, 'eager' if eager else 'lazy')
+    return '<img src="%s" alt="%s"%s loading="%s" decoding="async">' % (rel(d, murl(path)), E(alt, quote=True), dim, 'eager' if eager else 'lazy')
 
 
 def blocks(nodes, d):
@@ -199,11 +211,11 @@ def blocks(nodes, d):
             if fn and fn.lower().endswith(('.mp3', '.m4a', '.wav')):
                 pth = media_path(use_media(fn))
                 if pth:
-                    out.append('<figure class="inline-audio"><audio controls preload="none" src="%s"></audio><figcaption class="meta">%s</figcaption></figure>' % (rel(d, urllib.parse.quote(pth)), E(v.get('alt') or fn)))
+                    out.append('<figure class="inline-audio"><audio controls preload="none" src="%s"></audio><figcaption class="meta">%s</figcaption></figure>' % (rel(d, murl(pth)), E(v.get('alt') or fn)))
                 else:
                     out.append('<p class="meta">Audio: %s (not included in the staging copy, file is over %d MB)</p>' % (E(v.get('alt') or fn), AUDIO_MAX // 1000000))
             elif fn and fn.lower().endswith(('.mp4', '.mov', '.webm')):
-                out.append('<figure class="inline-video"><video controls preload="none" src="%s"></video></figure>' % rel(d, urllib.parse.quote(media_path(use_media(fn)))))
+                out.append('<figure class="inline-video"><video controls preload="none" src="%s"></video></figure>' % rel(d, murl(media_path(use_media(fn)))))
             elif fn:
                 out.append('<figure class="inline-img">%s</figure>' % img_html(v, d))
         elif t == 'block' and (n.get('fields') or {}).get('blockType') == 'embed':
@@ -370,13 +382,107 @@ def gen_listing(d, h):
     return h
 
 
+MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+COUNTRIES = {'united states', 'usa', 'us', 'uk', 'united kingdom', 'england', 'scotland', 'wales', 'belgium', 'germany', 'france', 'italy', 'netherlands', 'spain', 'portugal', 'austria', 'switzerland', 'ireland', 'canada', 'australia', 'japan', 'norway', 'sweden', 'denmark', 'finland', 'poland', 'czech republic', 'czechia', 'greece', 'iceland', 'estonia', 'lithuania', 'latvia', 'slovenia', 'croatia', 'serbia', 'hungary', 'romania', 'turkey', 'south korea', 'korea', 'taiwan', 'china', 'brazil', 'mexico', 'argentina', 'chile', 'new zealand'}
+
+
+def tfmt_i(s):
+    """Index-style time: 7pm, 7.30pm (dot, matching the template rows)."""
+    hh, mm = int(s[11:13]), int(s[14:16])
+    ap = 'am' if hh < 12 else 'pm'
+    h12 = hh % 12 or 12
+    return '%d%s%s' % (h12, ('.%02d' % mm) if mm else '', ap)
+
+
+def _venue_city(loc):
+    """First address part is the venue; the city is the last part that still has a real name
+    after dropping street numbers, postcodes, state codes and country names."""
+    if not loc:
+        return '', ''
+    parts = [x.strip() for x in loc.split(',') if x.strip()]
+    venue = parts[0] if parts else ''
+    city = ''
+    for part in parts[1:]:
+        p = re.sub(r'\S*\d\S*', '', part)  # drop tokens containing digits (street numbers, postcodes)
+        p = ' '.join(p.split()).strip(' ,')
+        if not p or p.lower() in COUNTRIES or (len(p) <= 2 and p.isupper()):
+            continue
+        city = p
+    return venue, city
+
+
+def _ev_row(e, today, prefix='../events/'):
+    date = (e.get('date') or '')[:10]
+    d0 = datetime.date.fromisoformat(date)
+    end = (e.get('endDate') or '')[:10]
+    last = end or date
+    pd = '<span class="pd-w">%s</span> <span class="pd-d">%d %s</span>' % (DAYS[d0.weekday()], d0.day, MON3[d0.month - 1])
+    if d0.year != today.year:
+        pd += '<span class="pd-y"> %d</span>' % d0.year
+    if end and end != date:
+        d1 = datetime.date.fromisoformat(end)
+        pd += '<span class="pd-to"> \u2013 %d %s</span>' % (d1.day, MON3[d1.month - 1])
+    if e.get('time'):
+        pd += '<span class="pd-t">%s</span>' % tfmt_i(e['time'])
+    venue, city = _venue_city(e.get('location') or '')
+    pv = '<span class="pv"><span class="pv-v">%s</span>%s</span>' % (E(venue), ('<span class="pv-c">%s</span>' % E(city)) if city else '')
+    return '<li class="prog-row" data-last="%s"><a class="prog-link" href="%s%s/"> <span class="pd">%s</span> <span class="pw">%s</span> %s</a></li>' % (last, prefix, e['slug'], pd, E(e['title']), pv)
+
+
+def gen_events(d, h):
+    """Rebuild the events index from the API: Coming up, Past, year groups and the past count."""
+    if d != 'events' or 'id="ev-up"' not in h:
+        return h
+    today = datetime.date.today()
+    def lastd(e):
+        return (e.get('endDate') or e.get('date') or '')[:10]
+    up = _upcoming(today)
+    past = sorted((e for e in EVENTS.values() if e.get('date') and lastd(e) < today.isoformat()),
+                  key=lambda e: (e['date'], e.get('time') or ''), reverse=True)
+    uplist = ''.join(_ev_row(e, today) for e in up) or '<li class="meta">Nothing announced just now.</li>'
+    h = re.sub(r'<ol class="prog" id="ev-up">.*?</ol>', lambda m: '<ol class="prog" id="ev-up">%s</ol>' % uplist, h, count=1, flags=re.S)
+    groups = []
+    for y in sorted({int(e['date'][:4]) for e in past}, reverse=True):
+        rows = ''.join(_ev_row(e, today) for e in past if int(e['date'][:4]) == y)
+        groups.append('<h3 class="yr">%d</h3><ol class="prog prog-past">%s</ol>' % (y, rows))
+    pastblock = '<ol class="prog prog-past" id="ev-past-new"></ol>' + ''.join(groups)
+    h = re.sub(r'<ol class="prog prog-past" id="ev-past-new">.*?(?=</details>)', lambda m: pastblock, h, count=1, flags=re.S)
+    h = re.sub(r'Past events <span class="meta">\(\d+\)</span>', lambda m: 'Past events <span class="meta">(%d)</span>' % len(past), h, count=1)
+    return h
+
+
 def gen_works_missing(d, h):
-    """Add posts that are in the API for this works category but missing from the static list."""
+    """Sync this works category page with the API: drop posts no longer published in the
+    category, refresh excerpts, add missing posts, update the works count."""
     parts = d.split('/')
     if len(parts) != 2 or parts[0] != 'works' or '<ol class="wlist">' not in h:
         return h
+    cat = _sorted(parts[1], 'workCategories')
+    live = {p['slug']: p for p in cat}
+    dropped = []
+    for m in list(re.finditer(r'<li><a href="\.\./\.\./post/([^/]+)/"><span class="wl-t">.*?</a></li>', h, flags=re.S)):
+        if m.group(1) not in live:
+            h = h.replace(m.group(0), '', 1)
+            dropped.append(m.group(1))
+    for m in list(re.finditer(r'<li data-y="\d+" data-t="[^"]*"><a href="\.\./\.\./post/([^/]+)/"><span class="wl-t">.*?</a></li>', h, flags=re.S)):
+        if m.group(1) not in live:
+            h = h.replace(m.group(0), '', 1)
+    h = re.sub(r'<li class="wl-year"[^>]*><span class="wl-y">\d+</span><ul>\s*</ul></li>', '', h)
+    def _wl_refresh(m):
+        p = live.get(m.group(1))
+        if not p:
+            return m.group(0)
+        row = m.group(0)
+        ex = E(_excerpt(p, 130))
+        if '<span class=wl-ex>' in row:
+            return re.sub(r'<span class=wl-ex>.*?</span>', lambda _: '<span class=wl-ex>%s</span>' % ex, row, count=1, flags=re.S)
+        return row.replace('</a></li>', '<span class=wl-ex>%s</span></a></li>' % ex)
+    h = re.sub(r'<li><a href="\.\./\.\./post/([^/]+)/"><span class="wl-t">.*?</a></li>', _wl_refresh, h, flags=re.S)
+    if dropped:
+        print('works/%s: dropped %d no-longer-published entries' % (parts[1], len(dropped)))
+    h = re.sub(r'<p class=page-sub>\d+ works</p>', lambda m: '<p class=page-sub>%d works</p>' % len(cat), h)
     have = set(re.findall(r'<a href="\.\./\.\./post/([^/]+)/"><span class="wl-t">', h))
-    for p in _sorted(parts[1], 'workCategories'):
+    for p in cat:
         if p['slug'] in have or not p.get('publishedAt'):
             continue
         y = int(p['publishedAt'][:4])
@@ -423,10 +529,22 @@ def gen_page(d, h):
     return h[:a] + '<section class="band"><div class="prose wrap-text">' + body + '</div></section>' + h[h.index('</main>'):]
 
 
+def _upcoming(today):
+    def lastd(e):
+        return (e.get('endDate') or e.get('date') or '')[:10]
+    return sorted((e for e in EVENTS.values() if e.get('date') and lastd(e) >= today.isoformat()),
+                  key=lambda e: (e['date'], e.get('time') or ''))
+
+
 def gen_home(d, h):
-    """Latest journal entries and recent recordings on the home page come from the API."""
+    """Latest journal entries, recent recordings and the Coming up list on the home page come from the API."""
     if d != '':
         return h
+    m = re.search(r'<section class="wrap band coming".*?</section>', h, flags=re.S)
+    if m:
+        rows = ''.join(_ev_row(e, datetime.date.today(), './events/') for e in _upcoming(datetime.date.today())) or '<li class="meta">Nothing announced just now.</li>'
+        seg = re.sub(r'<ol class="prog">.*?</ol>', lambda _: '<ol class="prog">%s</ol>' % rows, m.group(0), count=1, flags=re.S)
+        h = h[:m.start()] + seg + h[m.end():]
     J = _sorted('entries', 'journalCategories')[:3]
     if J:
         cards = ''.join('<article class="jcard"><p class="meta">%s</p><h3 class="jc-title"><a href="./post/%s/">%s</a></h3><p class="jc-ex">%s</p></article>' % (
@@ -455,6 +573,7 @@ def build_ref(d, src):
     h = gen_works_missing(d, h)
     h = gen_page(d, h)
     h = gen_home(d, h)
+    h = gen_events(d, h)
     write(d, fix_links(localise(h, d), d))
 
 
@@ -553,6 +672,6 @@ if __name__ == '__main__':
     if os.environ.get('SKIP_MEDIA') != '1':
         with ThreadPoolExecutor(6) as ex:
             list(ex.map(download, names))
-    miss = [n for n in names if media_path(n) and not os.path.exists(os.path.join(ROOT, media_path(n)))]
+    miss = [] if MEDIA_BASE else [n for n in names if media_path(n) and not os.path.exists(os.path.join(ROOT, media_path(n)))]
     json.dump({'media': NEED, 'missing_media': miss, 'dead_links': MISSING_LINKS}, open(os.path.join(HERE, 'build-report.json'), 'w'), indent=1)
     print('missing media', len(miss), 'dead links to placeholder', len(MISSING_LINKS), sorted(MISSING_LINKS.items(), key=lambda kv: -kv[1])[:15])
