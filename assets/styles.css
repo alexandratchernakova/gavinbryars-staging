@@ -511,3 +511,4 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{o
 .cform button{justify-self:start;cursor:pointer}
 @media(max-width:640px){.cform .cf-2{grid-template-columns:1fr}}
 .pe{display:block;font-family:var(--text);font-style:normal;font-weight:400;font-size:.85rem;color:var(--muted);margin-top:4px;line-height:1.4}
+.gallery figcaption{margin-top:6px;font-size:.82rem}
